@@ -1,10 +1,10 @@
 # AGENTS.md
 
-This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`). Sources run directly on Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, with native TypeScript type stripping; there is no build step.
+This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`): `cedarloom-extension.json` is the manifest, `bin/ponytail.mts` and `lib/boards.mts` provide the `boards` command and view, and `plugin/` provides the agent plugin backed by the pinned `@dietrichgebert/ponytail` dependency. Sources run directly on Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, with native TypeScript type stripping; there is no build step.
 
 ## Commands
 
-- `npm ci --ignore-scripts`: install TypeScript, Node.js typings, Oxlint and markdownlint.
+- `npm ci --ignore-scripts`: install `@dietrichgebert/ponytail` (pinned), TypeScript, Node.js typings, Oxlint and markdownlint.
 - `npm run typecheck`: verify every tracked tsconfig meets the strict standard (`scripts/tsconfig-standard.mts`) and run `tsc --noEmit`.
 - `npm run lint`: run Oxlint with type-aware rules and the size limits in `.oxlintrc.json`.
 - `npm run lint:md`: run `markdownlint-cli2` over tracked Markdown files.
@@ -14,7 +14,9 @@ This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`). S
 ## Rules
 
 - Every TypeScript configuration stays strict (`scripts/tsconfig-standard.mts`).
-- Never copy an external package's code into this repository: depend on it pinned in `package.json`.
+- Never copy `@dietrichgebert/ponytail` or any other external package's code into this repository: depend on it pinned in `package.json`.
+- Keep `bin/ponytail.mts`, `lib/`, and `plugin/` dependent on Node.js built-ins only at runtime so the extension runs from a clean git checkout without `node_modules`.
+- Keep `plugin/` free of symbolic links and gitlinks so CedarLoom's approved agent plugin verifier accepts every tracked file.
 - Never execute shell commands from extension code; use fixed argument lists with `execFile` or `spawn` (`shell: false`).
 - Pull request titles follow Conventional Commits (`feat:`, `fix:`, `chore:`, ...); main is squash-merged and release-please builds releases from them.
 - Every GitHub Action and reusable workflow is pinned to a full commit SHA with its version comment; each job gets the least `permissions` it needs.

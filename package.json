@@ -19,6 +19,9 @@
     "test": "node --test test/*.test.mts",
     "check": "npm run typecheck && npm run lint && npm run lint:md && npm test"
   },
+  "dependencies": {
+    "@dietrichgebert/ponytail": "5.4.0"
+  },
   "devDependencies": {
     "@types/node": "22.20.8",
     "markdownlint-cli2": "0.24.2",
