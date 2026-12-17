@@ -1,5 +1,7 @@
 # cedarloom-ponytail
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-eikelandin-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/eikelandin)
+
 A CedarLoom extension that provides the Ponytail agent plugin for workers and a view with links to the local Ponytail task board and the public benchmark.
 
 ## What it adds
@@ -37,6 +39,6 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-## Maintainer and license
+## License
 
-Eike Landin maintains CedarLoom and this extension. Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE).
