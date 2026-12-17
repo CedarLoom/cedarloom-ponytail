@@ -1,0 +1,35 @@
+name: Release
+
+# release-please from the Conventional Commits on main (release-please-config.json). The job finish names each release
+# "cedarloom-ponytail vX.Y.Z" with one flat list of notes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release-please:
+    if: github.repository == 'CedarLoom/cedarloom-ponytail'
+    uses: LandinHaus/workflows/.github/workflows/release-please.yml@a411b164bd9182002ef5d04b684e981901f4a320 # v0.11.1
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    with:
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  finish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: LandinHaus/workflows/actions/finish-release@a411b164bd9182002ef5d04b684e981901f4a320 # v0.11.1
+        with:
+          tag: ${{ needs.release-please.outputs.tag }}
