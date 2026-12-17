@@ -1,0 +1,29 @@
+{
+  "name": "cedarloom-ponytail",
+  "version": "0.1.0",
+  "description": "CedarLoom extension: the Ponytail agent plugin and its board links",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0 <23 || >=24.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CedarLoom/cedarloom-ponytail.git"
+  },
+  "scripts": {
+    "typecheck": "node scripts/tsconfig-standard.mts && tsc -p tsconfig.json",
+    "lint": "oxlint",
+    "lint:md": "markdownlint-cli2",
+    "test": "node --test test/*.test.mts",
+    "check": "npm run typecheck && npm run lint && npm run lint:md && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "markdownlint-cli2": "0.24.2",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,39 @@
+# Version updates for the `uses:` pins (SHA plus version comment) and npm dependencies.
+# Each version update waits until the release is 3 days old (cooldown); security updates are not delayed.
+# Minor and patch updates are grouped; major updates open their own pull requests.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    commit-message: { prefix: chore, include: scope }
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    commit-message: { prefix: chore, include: scope }
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # The typings stay on the lowest supported Node.js major and are bumped by hand with CI's Node.js matrix.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
