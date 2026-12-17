@@ -1,15 +1,20 @@
 {
   "id": "ponytail",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ponytail agent plugin and board links for CedarLoom.",
   "commands": [
     {
       "name": "boards",
       "description": "List the local task board and the public benchmark link.",
-      "argv": ["bin/ponytail.mts", "boards"],
+      "argv": [
+        "bin/ponytail.mts",
+        "boards"
+      ],
       "output": {
         "type": "object",
-        "required": ["items"],
+        "required": [
+          "items"
+        ],
         "properties": {
           "items": {
             "type": "array",
@@ -17,10 +22,19 @@
             "maxItems": 2,
             "items": {
               "type": "object",
-              "required": ["label", "detail"],
+              "required": [
+                "label",
+                "detail"
+              ],
               "properties": {
-                "label": { "type": "string", "minLength": 1 },
-                "detail": { "type": "string", "minLength": 1 }
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "detail": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
               "additionalProperties": false
             }
