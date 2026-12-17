@@ -41,9 +41,12 @@ function absEnv(env: Readonly<Record<string, string | undefined>>, key: string):
 }
 
 function readRegularJson(filePath: string): unknown {
+  // Fail closed on platforms without O_NOFOLLOW so symlinks are never followed.
+  const noFollow = constants.O_NOFOLLOW;
+  if (!noFollow) return null;
   let fd: number;
   try {
-    fd = openSync(filePath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    fd = openSync(filePath, constants.O_RDONLY | noFollow | constants.O_NONBLOCK);
   } catch {
     return null;
   }

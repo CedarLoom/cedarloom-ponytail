@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -91,7 +91,12 @@ await test('resolvePonytailPackage rejects symlinked or non-regular metadata fil
 
     const dirPkgRoot = join(dir, 'dir-pkg');
     mkdirSync(join(dirPkgRoot, 'package.json'), { recursive: true });
-    assert.equal(resolvePonytailPackage({ startDir: dir, env: { PONYTAIL_PACKAGE_DIR: dirPkgRoot, HOME: dir } }), null);
+    const fdsBefore = readdirSync('/dev/fd').length;
+    for (let i = 0; i < 8; i += 1) {
+      assert.equal(resolvePonytailPackage({ startDir: dir, env: { PONYTAIL_PACKAGE_DIR: dirPkgRoot, HOME: dir } }), null);
+    }
+    const fdsAfter = readdirSync('/dev/fd').length;
+    assert.equal(fdsAfter, fdsBefore, 'non-regular package.json must not leak file descriptors');
 
     const pinnedRoot = writeFakePonytail(join(dir, 'cache', 'pinned'), PINNED_PONYTAIL_VERSION);
     const outsideIndex = join(dir, 'outside-installed_plugins.json');
