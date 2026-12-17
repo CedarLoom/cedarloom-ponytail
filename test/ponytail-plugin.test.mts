@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  isAllowedHook,
+  PINNED_PONYTAIL_VERSION,
+  PONYTAIL_PACKAGE_NAME,
+  resolvePonytailHook,
+  resolvePonytailPackage,
+} from '../plugin/hooks/resolve.mts';
+
+function withTempDir(fn: (dir: string) => void): void {
+  const dir = mkdtempSync(join(tmpdir(), 'cedarloom-ponytail-plugin-'));
+  try {
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function writeFakePonytail(dir: string, version: string): string {
+  mkdirSync(join(dir, 'hooks'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: PONYTAIL_PACKAGE_NAME, version }));
+  writeFileSync(join(dir, 'hooks', 'ponytail-activate.js'), 'console.log("ok");\n');
+  return realpathSync(dir);
+}
+
+await test('resolvePonytailPackage finds the pinned dependency in node_modules', () => {
+  const resolved = resolvePonytailPackage({ env: {} });
+  assert.ok(resolved !== null, 'expected pinned @dietrichgebert/ponytail in node_modules');
+  assert.equal(resolved.version, PINNED_PONYTAIL_VERSION);
+  const hookPath = resolvePonytailHook(resolved.root, 'ponytail-activate.js');
+  assert.ok(hookPath.endsWith('/hooks/ponytail-activate.js'));
+});
+
+await test('resolvePonytailPackage accepts absolute PONYTAIL_PACKAGE_DIR and ignores relative paths', () => {
+  withTempDir((dir) => {
+    const fakeRoot = writeFakePonytail(join(dir, 'pkg'), PINNED_PONYTAIL_VERSION);
+    const matched = resolvePonytailPackage({
+      startDir: dir,
+      env: { PONYTAIL_PACKAGE_DIR: fakeRoot, HOME: dir },
+    });
+    assert.deepEqual(matched, { root: fakeRoot, version: PINNED_PONYTAIL_VERSION });
+
+    const ignored = resolvePonytailPackage({
+      startDir: dir,
+      env: { PONYTAIL_PACKAGE_DIR: 'relative/pkg', HOME: dir },
+    });
+    assert.equal(ignored, null);
+  });
+});
+
+await test('resolvePonytailPackage rejects mismatched package versions and picks the pinned host cache entry', () => {
+  withTempDir((dir) => {
+    const oldRoot = writeFakePonytail(join(dir, 'cache', 'old'), '5.3.3');
+    const pinnedRoot = writeFakePonytail(join(dir, 'cache', 'pinned'), PINNED_PONYTAIL_VERSION);
+    const pluginsDir = join(dir, 'claude-plugins');
+    mkdirSync(pluginsDir, { recursive: true });
+    writeFileSync(
+      join(pluginsDir, 'installed_plugins.json'),
+      JSON.stringify({
+        version: 2,
+        plugins: {
+          'ponytail@ponytail': [
+            { installPath: oldRoot, version: '5.3.3' },
+            { installPath: pinnedRoot, version: PINNED_PONYTAIL_VERSION },
+          ],
+        },
+      }),
+    );
+
+    const matched = resolvePonytailPackage({
+      startDir: dir,
+      env: { HOME: dir, CLAUDE_CODE_PLUGIN_CACHE_DIR: pluginsDir },
+    });
+    assert.deepEqual(matched, { root: pinnedRoot, version: PINNED_PONYTAIL_VERSION });
+  });
+});
+
+await test('resolvePonytailHook rejects symlinked hook files', () => {
+  withTempDir((dir) => {
+    const pkgRoot = join(dir, 'pkg');
+    mkdirSync(join(pkgRoot, 'hooks'), { recursive: true });
+    writeFileSync(join(pkgRoot, 'package.json'), JSON.stringify({ name: PONYTAIL_PACKAGE_NAME, version: PINNED_PONYTAIL_VERSION }));
+    const outside = join(dir, 'outside.js');
+    writeFileSync(outside, 'console.log("outside");\n');
+    symlinkSync(outside, join(pkgRoot, 'hooks', 'ponytail-activate.js'));
+
+    assert.throws(() => resolvePonytailHook(pkgRoot, 'ponytail-activate.js'), /must be a regular file/);
+  });
+});
+
+await test('isAllowedHook permits only the three ponytail lifecycle hooks', () => {
+  assert.equal(isAllowedHook('ponytail-activate.js'), true);
+  assert.equal(isAllowedHook('ponytail-subagent.js'), true);
+  assert.equal(isAllowedHook('ponytail-mode-tracker.js'), true);
+  assert.equal(isAllowedHook('../package.json'), false);
+  assert.equal(isAllowedHook('other.js'), false);
+});
+
+await test('plugin/hooks/run.mts runs the pinned ponytail SessionStart hook and emits activation context', () => {
+  withTempDir((dir) => {
+    const claudeDir = join(dir, 'claude-config');
+    mkdirSync(claudeDir, { recursive: true });
+    const result = spawnSync(process.execPath, ['plugin/hooks/run.mts', 'ponytail-activate.js'], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        HOME: dir,
+        CLAUDE_CONFIG_DIR: claudeDir,
+        PONYTAIL_DEFAULT_MODE: 'full',
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /PONYTAIL MODE ACTIVE.*level: full/);
+    assert.match(result.stdout, /# Ponytail/);
+  });
+});
+
+await test('plugin/hooks/run.mts rejects disallowed hook names with exit code 2', () => {
+  const result = spawnSync(process.execPath, ['plugin/hooks/run.mts', 'evil.js'], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /usage: run\.mts/);
+});
