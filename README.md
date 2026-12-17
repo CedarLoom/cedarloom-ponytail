@@ -8,7 +8,7 @@ Repository scaffolding and CI checks are in place; the extension manifest, comma
 
 ## Development
 
-Requirements: Node.js 22.18 or later (or 24.3 or later) and Git.
+Requirements: Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, and Git.
 
 ```sh
 npm ci --ignore-scripts

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`). Sources run directly on Node.js 22.18+ (and 24.3+ / 26.x) with native TypeScript type stripping; there is no build step.
+This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`). Sources run directly on Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, with native TypeScript type stripping; there is no build step.
 
 ## Commands
 

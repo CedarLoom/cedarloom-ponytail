@@ -67,8 +67,8 @@ function resolveTscPath(): string {
 
 function run(): void {
   const tsc = resolveTscPath();
-  const files = execFileSync('git', ['ls-files', '*tsconfig*.json'], { encoding: 'utf8' })
-    .split('\n')
+  const files = execFileSync('git', ['ls-files', '-z', '*tsconfig*.json'], { encoding: 'utf8' })
+    .split('\0')
     .filter(Boolean);
   const failures: string[] = [];
   for (const file of files) {
