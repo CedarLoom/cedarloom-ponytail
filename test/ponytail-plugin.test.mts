@@ -80,6 +80,35 @@ await test('resolvePonytailPackage rejects mismatched package versions and picks
   });
 });
 
+await test('resolvePonytailPackage rejects symlinked or non-regular metadata files', () => {
+  withTempDir((dir) => {
+    const outsidePkg = join(dir, 'outside-package.json');
+    writeFileSync(outsidePkg, JSON.stringify({ name: PONYTAIL_PACKAGE_NAME, version: PINNED_PONYTAIL_VERSION }));
+    const symlinkPkgDir = join(dir, 'symlink-pkg');
+    mkdirSync(symlinkPkgDir, { recursive: true });
+    symlinkSync(outsidePkg, join(symlinkPkgDir, 'package.json'));
+    assert.equal(resolvePonytailPackage({ startDir: dir, env: { PONYTAIL_PACKAGE_DIR: symlinkPkgDir, HOME: dir } }), null);
+
+    const dirPkgRoot = join(dir, 'dir-pkg');
+    mkdirSync(join(dirPkgRoot, 'package.json'), { recursive: true });
+    assert.equal(resolvePonytailPackage({ startDir: dir, env: { PONYTAIL_PACKAGE_DIR: dirPkgRoot, HOME: dir } }), null);
+
+    const pinnedRoot = writeFakePonytail(join(dir, 'cache', 'pinned'), PINNED_PONYTAIL_VERSION);
+    const outsideIndex = join(dir, 'outside-installed_plugins.json');
+    writeFileSync(
+      outsideIndex,
+      JSON.stringify({ version: 2, plugins: { 'ponytail@ponytail': [{ installPath: pinnedRoot }] } }),
+    );
+    const pluginsDir = join(dir, 'claude-plugins');
+    mkdirSync(pluginsDir, { recursive: true });
+    symlinkSync(outsideIndex, join(pluginsDir, 'installed_plugins.json'));
+    assert.equal(
+      resolvePonytailPackage({ startDir: dir, env: { HOME: dir, CLAUDE_CODE_PLUGIN_CACHE_DIR: pluginsDir } }),
+      null,
+    );
+  });
+});
+
 await test('resolvePonytailHook rejects symlinked hook files', () => {
   withTempDir((dir) => {
     const pkgRoot = join(dir, 'pkg');

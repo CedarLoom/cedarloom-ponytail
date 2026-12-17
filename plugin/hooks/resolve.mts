@@ -1,5 +1,5 @@
 // Resolves the pinned @dietrichgebert/ponytail package without copying its code into this repository.
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,11 +41,19 @@ function absEnv(env: Readonly<Record<string, string | undefined>>, key: string):
 }
 
 function readRegularJson(filePath: string): unknown {
+  let fd: number;
   try {
-    if (!lstatSync(filePath).isFile()) return null;
-    return parseJson(readFileSync(filePath, 'utf8'));
+    fd = openSync(filePath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch {
     return null;
+  }
+  try {
+    if (!fstatSync(fd).isFile()) return null;
+    return parseJson(readFileSync(fd, 'utf8'));
+  } catch {
+    return null;
+  } finally {
+    closeSync(fd);
   }
 }
 
