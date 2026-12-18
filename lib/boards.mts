@@ -21,7 +21,7 @@ export function isBoardFolder(folder: string): boolean {
 }
 
 /** The board's path in folder, with `~/` resolved against HOME; null when that needs a HOME that is not set or not absolute. */
-export function resolveLocalBoardPath(env: Readonly<Record<string, string | undefined>>, folder: string): string | null {
+function resolveLocalBoardPath(env: Readonly<Record<string, string | undefined>>, folder: string): string | null {
   if (!folder.startsWith('~/')) return join(folder, 'board.html');
   const home = env['HOME'];
   if (typeof home !== 'string' || home.length === 0 || !isAbsolute(home)) return null;
@@ -38,7 +38,7 @@ function isRegularFile(filePath: string): boolean {
 
 export function buildBoardsView(
   env: Readonly<Record<string, string | undefined>>,
-  folder: string = DEFAULT_BOARD_FOLDER,
+  folder: string,
 ): BoardsViewData {
   const localPath = resolveLocalBoardPath(env, folder);
   const localItem: BoardItem = localPath === null

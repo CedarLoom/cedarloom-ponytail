@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { buildBoardsView, PUBLIC_BENCHMARK_URL } from '../lib/boards.mts';
+import { buildBoardsView, DEFAULT_BOARD_FOLDER, PUBLIC_BENCHMARK_URL } from '../lib/boards.mts';
 
 function withTempHome(fn: (home: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'cedarloom-ponytail-boards-'));
@@ -23,7 +23,7 @@ await test('buildBoardsView reports ready when local board.html exists as a regu
     const boardFile = join(bandDir, 'board.html');
     writeFileSync(boardFile, '<!doctype html><title>board</title>\n');
 
-    const result = buildBoardsView({ HOME: home });
+    const result = buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER);
     assert.deepEqual(result, {
       items: [
         { label: 'Local task board (ready)', detail: pathToFileURL(boardFile).href },
@@ -36,7 +36,7 @@ await test('buildBoardsView reports ready when local board.html exists as a regu
 await test('buildBoardsView reports not generated yet when local board.html is absent', () => {
   withTempHome((home) => {
     const expectedPath = join(home, '.config', 'ponytail', 'band', 'board.html');
-    const result = buildBoardsView({ HOME: home });
+    const result = buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER);
     assert.deepEqual(result, {
       items: [
         { label: 'Local task board (not generated yet)', detail: pathToFileURL(expectedPath).href },
@@ -55,19 +55,19 @@ await test('buildBoardsView does not treat a symlinked board.html as ready', () 
     const boardLink = join(bandDir, 'board.html');
     symlinkSync(target, boardLink);
 
-    const result = buildBoardsView({ HOME: home });
+    const result = buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER);
     assert.equal(result.items[0].label, 'Local task board (not generated yet)');
   });
 });
 
 await test('buildBoardsView falls back to tilde path when HOME is missing or relative', () => {
-  const missing = buildBoardsView({});
+  const missing = buildBoardsView({}, DEFAULT_BOARD_FOLDER);
   assert.deepEqual(missing.items[0], {
     label: 'Local task board (HOME not set)',
     detail: '~/.config/ponytail/band/board.html',
   });
 
-  const relative = buildBoardsView({ HOME: 'relative/home' });
+  const relative = buildBoardsView({ HOME: 'relative/home' }, DEFAULT_BOARD_FOLDER);
   assert.deepEqual(relative.items[0], {
     label: 'Local task board (HOME not set)',
     detail: '~/.config/ponytail/band/board.html',
