@@ -13,11 +13,11 @@ A CedarLoom extension that provides the Ponytail agent plugin for workers and a 
 
 ## Install and run
 
-The CedarLoom approved extension catalog does not list `ponytail` yet, so install it from the repository URL and confirm the approval by its id:
+The CedarLoom approved extension catalog lists `ponytail`: add it by its id, then approve it after reading what the approval shows:
 
 ```sh
-cedarloom ext add https://github.com/CedarLoom/cedarloom-ponytail.git
-cedarloom ext approve ponytail --confirm ponytail
+cedarloom ext add ponytail
+cedarloom ext approve ponytail
 cedarloom ext run ponytail boards --json
 ```
 
