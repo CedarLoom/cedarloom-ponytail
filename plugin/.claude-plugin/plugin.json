@@ -1,6 +1,6 @@
 {
   "name": "ponytail",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Ponytail agent plugin for CedarLoom workers, backed by the pinned @dietrichgebert/ponytail package.",
   "author": {
     "name": "CedarLoom",

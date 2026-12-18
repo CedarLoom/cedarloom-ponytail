@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.2.1...v0.2.2) (2026-12-18)
+
+
+### Documentation
+
+* **readme:** keep the README to install and a quick start, and move what the extension adds and its setup detail to docs ([#14](https://github.com/CedarLoom/cedarloom-ponytail/issues/14)) ([7cbc262](https://github.com/CedarLoom/cedarloom-ponytail/commit/7cbc262effbafb7f1c4dc6a3b2619114a1d3299c))
+* use the CedarLoom default pull request template ([#16](https://github.com/CedarLoom/cedarloom-ponytail/issues/16)) ([b4f7f40](https://github.com/CedarLoom/cedarloom-ponytail/commit/b4f7f409d531618bfe325b36b25caae119bb8211))
+
 ## [0.2.1](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.2.0...v0.2.1) (2026-12-18)
 
 
