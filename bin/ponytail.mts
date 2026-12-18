@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entrypoint for `cedarloom ext run ponytail boards`.
-import { buildBoardsView } from '../lib/boards.mts';
+import { buildBoardsView, DEFAULT_BOARD_FOLDER, isBoardFolder } from '../lib/boards.mts';
 
 const MAX_STDIN_BYTES = 64 * 1024;
 
@@ -28,10 +28,15 @@ function readBoundedStdin(): Promise<string> {
   });
 }
 
-function validateSettingsStdin(raw: string): void {
-  if (!raw.trim()) return;
+// Returns the board-folder setting from the settings CedarLoom passes on stdin, else the default.
+function boardFolderFromStdin(raw: string): string {
+  if (!raw.trim()) return DEFAULT_BOARD_FOLDER;
   const parsed: unknown = JSON.parse(raw);
   if (!isRecord(parsed)) throw new Error('stdin settings must be a JSON object');
+  const folder = parsed['board-folder'];
+  if (folder === undefined) return DEFAULT_BOARD_FOLDER;
+  if (typeof folder !== 'string' || !isBoardFolder(folder)) throw new Error('board-folder must be an absolute path or start with ~/');
+  return folder;
 }
 
 async function main(): Promise<number> {
@@ -40,8 +45,8 @@ async function main(): Promise<number> {
     process.stderr.write('usage: ponytail.mts boards\n');
     return 2;
   }
-  validateSettingsStdin(await readBoundedStdin());
-  process.stdout.write(`${JSON.stringify(buildBoardsView(process.env))}\n`);
+  const folder = boardFolderFromStdin(await readBoundedStdin());
+  process.stdout.write(`${JSON.stringify(buildBoardsView(process.env, folder))}\n`);
   return 0;
 }
 

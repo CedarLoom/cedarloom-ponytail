@@ -3,8 +3,8 @@ import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const PUBLIC_BENCHMARK_URL = 'https://ponytail.dev/#benchmark';
-export const LOCAL_BOARD_FALLBACK = '~/.config/ponytail/band/board.html';
-const LOCAL_BOARD_SEGMENTS = ['.config', 'ponytail', 'band', 'board.html'] as const;
+// Where the pinned package writes board.html without XDG_CONFIG_HOME; the board-folder setting names another folder.
+export const DEFAULT_BOARD_FOLDER = '~/.config/ponytail/band';
 
 export interface BoardItem {
   readonly label: string;
@@ -15,10 +15,17 @@ export interface BoardsViewData {
   readonly items: readonly [BoardItem, BoardItem];
 }
 
-export function resolveLocalBoardPath(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
+/** True for a board folder the setting accepts: an absolute path, or one under HOME written as `~/...`. */
+export function isBoardFolder(folder: string): boolean {
+  return folder.startsWith('/') || folder.startsWith('~/');
+}
+
+/** The board's path in folder, with `~/` resolved against HOME; null when that needs a HOME that is not set or not absolute. */
+function resolveLocalBoardPath(env: Readonly<Record<string, string | undefined>>, folder: string): string | null {
+  if (!folder.startsWith('~/')) return join(folder, 'board.html');
   const home = env['HOME'];
   if (typeof home !== 'string' || home.length === 0 || !isAbsolute(home)) return null;
-  return join(home, ...LOCAL_BOARD_SEGMENTS);
+  return join(home, folder.slice(2), 'board.html');
 }
 
 function isRegularFile(filePath: string): boolean {
@@ -29,10 +36,13 @@ function isRegularFile(filePath: string): boolean {
   }
 }
 
-export function buildBoardsView(env: Readonly<Record<string, string | undefined>> = process.env): BoardsViewData {
-  const localPath = resolveLocalBoardPath(env);
+export function buildBoardsView(
+  env: Readonly<Record<string, string | undefined>>,
+  folder: string,
+): BoardsViewData {
+  const localPath = resolveLocalBoardPath(env, folder);
   const localItem: BoardItem = localPath === null
-    ? { label: 'Local task board (HOME not set)', detail: LOCAL_BOARD_FALLBACK }
+    ? { label: 'Local task board (HOME not set)', detail: join(folder, 'board.html') }
     : {
         label: isRegularFile(localPath) ? 'Local task board (ready)' : 'Local task board (not generated yet)',
         detail: pathToFileURL(localPath).href,
