@@ -109,7 +109,7 @@ function project(home: string): string {
   writeFileSync(join(clone, 'list.ts'), '// shortcut: uncommitted, not listed\nx;\n/* shortcut: no retry, retry when the API flakes */\n');
   git(clone, ['config', 'filter.probe.clean', `touch ${join(home, 'clean-ran')}; cat`]);
   git(clone, ['config', 'diff.probe.textconv', `touch ${join(home, 'textconv-ran')}; cat`]);
-  writeFileSync(join(home, '.gitconfig'), '[color]\n\tui = always\n');
+  writeFileSync(join(home, '.gitconfig'), '[color]\n\tui = always\n\tgrep = always\n');
   const band = join(home, '.config', 'ponytail', 'band');
   mkdirSync(band, { recursive: true });
   writeFileSync(join(band, 'my_app.csv'), 'key,started,project,name,cost_usd,turns\na,2026-12-01 10:00,app,"Fix it,\nthen ""ship""",1.25,3\nb,2026-12-02 10:00,app,Plain,2.5,1\n');

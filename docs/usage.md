@@ -17,7 +17,7 @@
   - its sessions and their cost, where the band keeps a ledger for the clone's folder name (`<folder>.csv` in the board folder);
   - Open on GitHub, for a GitHub origin.
 - A repository git cannot read shows why on its card. Without a watched repository, one card says so.
-- The page reads clones for 20 seconds at most, so CedarLoom's 30-second limit never ends it; each repository it did not reach gets a card that says so.
+- The page reads clones for 20 seconds at most, so CedarLoom's 30-second limit never ends it; each repository it did not read in that time gets a card that says so.
 
 The page needs a CedarLoom version whose extensions take the `cards` view kind and `repos`: an older one refuses the manifest at `cedarloom ext add` and `ext update`.
 

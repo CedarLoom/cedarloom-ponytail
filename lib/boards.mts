@@ -100,11 +100,13 @@ function whyOf(error: unknown): string {
   return [...stderr.split('\n'), ...message.split('\n')].map((line) => line.trim()).find((line) => line.length > 0) ?? '';
 }
 
+const LATE = 'Not read in time: the page stops reading clones before CedarLoom ends it at 30 seconds.';
+
 // A watched repository's card and its count of shortcuts: the oldest shortcuts, and its band sessions where the band keeps any;
-// a clone git cannot read shows why, and counts none.
-function projectCard({ repo, clone }: Repo, band: string | null): { card: Card; shortcuts: number } {
+// a clone git cannot read, or not within left milliseconds, shows why, and counts none.
+function projectCard({ repo, clone }: Repo, band: string | null, left: () => number): { card: Card; shortcuts: number } {
   try {
-    const { commit, entries: debt } = debtOf(clone);
+    const { commit, entries: debt } = debtOf(clone, left);
     const github = githubOf(clone);
     const sessions = band === null ? null : sessionsOf(band, basename(clone));
     const [oldest] = debt;
@@ -120,7 +122,8 @@ function projectCard({ repo, clone }: Repo, band: string | null): { card: Card; 
     };
     return { card, shortcuts: debt.length };
   } catch (error) {
-    return { card: { title: repo, detail: `Not read: ${whyOf(error)}` }, shortcuts: 0 };
+    const late = error !== null && typeof error === 'object' && 'code' in error && error.code === 'ETIMEDOUT';
+    return { card: { title: repo, detail: late ? LATE : `Not read: ${whyOf(error)}` }, shortcuts: 0 };
   }
 }
 
@@ -140,11 +143,10 @@ export interface Reading {
 export function buildBoardsView({ env, platform, now, until }: Reading, folder: string, repos: readonly Repo[]): BoardsView {
   const path = boardPath(env, folder);
   const band = path === null ? null : dirname(path);
-  const late = { title: '', detail: 'Not read in time: the page stops reading clones before CedarLoom ends it at 30 seconds.' };
   const projects = repos.length === 0
     ? [{ title: 'Projects', detail: 'No watched repository has a clone yet: CedarLoom lists each one it watches here.' }]
     : repos
-      .map((repo) => (now() < until ? projectCard(repo, band) : { card: { ...late, title: repo.repo }, shortcuts: 0 }))
+      .map((repo) => (now() < until ? projectCard(repo, band, () => until - now()) : { card: { title: repo.repo, detail: LATE }, shortcuts: 0 }))
       .toSorted((a, b) => b.shortcuts - a.shortcuts)
       .map(({ card }) => card);
   return { cards: [boardCard(path, platform), benchmarkCard, ...projects] };

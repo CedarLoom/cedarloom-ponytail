@@ -22,9 +22,12 @@ export interface Debt {
 
 // git in clone. It reads committed trees only, never the working tree, so no clean or smudge filter runs, and blame takes
 // --no-textconv: a repository's config names no program this runs. No fsmonitor, and no colour, which a user's config may force.
-function git(clone: string, args: readonly string[]): string {
+// It is ended once left, the milliseconds left to read, runs out.
+function git(clone: string, args: readonly string[], left: () => number = () => Infinity): string {
+  const ms = left();
   return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'color.ui=never', '-C', clone, ...args], {
     encoding: 'utf8',
+    timeout: Number.isFinite(ms) ? Math.max(1, ms) : undefined,
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -32,11 +35,14 @@ function git(clone: string, args: readonly string[]): string {
 
 const exitsOne = (error: unknown) => error !== null && typeof error === 'object' && 'status' in error && error.status === 1;
 
+// git in one clone, given its arguments.
+type Git = (args: readonly string[]) => string;
+
 // The commit of the first of REFS the clone has; a clone without a commit has no ledger.
-function commitOf(clone: string): string {
+function commitOf(run: Git): string {
   for (const ref of REFS) {
     try {
-      return git(clone, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).trim();
+      return run(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).trim();
     } catch (error) {
       // rev-parse --verify --quiet exits 1 for a ref the clone lacks.
       if (!exitsOne(error)) throw error;
@@ -56,10 +62,10 @@ function hitOf(record: string, commit: string): { file: string; line: number; te
 }
 
 // Each file's marker lines at commit, by file.
-function markers(clone: string, commit: string): Map<string, { line: number; text: string }[]> {
+function markers(run: Git, commit: string): Map<string, { line: number; text: string }[]> {
   let out: string;
   try {
-    out = git(clone, ['grep', '-z', '-n', '-I', '-E', MARKER, commit]);
+    out = run(['grep', '--no-color', '-z', '-n', '-I', '-E', MARKER, commit]);
   } catch (error) {
     // git grep exits 1 when nothing matches.
     if (exitsOne(error)) return new Map();
@@ -71,8 +77,8 @@ function markers(clone: string, commit: string): Map<string, { line: number; tex
 }
 
 // The author time of each of lines in file at commit, by line number, from one blame of those lines.
-function blameTimes(clone: string, commit: string, file: string, lines: readonly number[]): Map<number, number> {
-  const out = git(clone, ['blame', '--no-textconv', '--line-porcelain', ...lines.flatMap((line) => ['-L', `${line},+1`]), commit, '--', file]);
+function blameTimes(run: Git, commit: string, file: string, lines: readonly number[]): Map<number, number> {
+  const out = run(['blame', '--no-textconv', '--line-porcelain', ...lines.flatMap((line) => ['-L', `${line},+1`]), commit, '--', file]);
   const times = new Map<number, number>();
   let at = 0;
   for (const row of out.split('\n')) {
@@ -83,12 +89,16 @@ function blameTimes(clone: string, commit: string, file: string, lines: readonly
   return times;
 }
 
-/** The shortcut ledger of clone at its default branch: each marker comment with when its line last changed, the oldest first. */
-export function debtOf(clone: string): Debt {
-  const commit = commitOf(clone);
+/**
+ * The shortcut ledger of clone at its default branch: each marker comment with when its line last changed, the oldest first.
+ * A git call still running when left, the milliseconds left to read, runs out is ended, and this throws.
+ */
+export function debtOf(clone: string, left: () => number = () => Infinity): Debt {
+  const run: Git = (args) => git(clone, args, left);
+  const commit = commitOf(run);
   const entries: DebtEntry[] = [];
-  for (const [file, hits] of markers(clone, commit)) {
-    const times = blameTimes(clone, commit, file, hits.map(({ line }) => line));
+  for (const [file, hits] of markers(run, commit)) {
+    const times = blameTimes(run, commit, file, hits.map(({ line }) => line));
     for (const { line, text } of hits) entries.push({ file, line, text, time: times.get(line) ?? 0 });
   }
   return { commit, entries: entries.toSorted((a, b) => a.time - b.time || a.file.localeCompare(b.file) || a.line - b.line) };
