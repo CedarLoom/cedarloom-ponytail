@@ -7,42 +7,37 @@ export interface Sessions {
   readonly costUsd: number;
 }
 
-// The fields of one CSV record: commas split it, outside double quotes; "" in quotes is one quote.
-function fields(record: string): string[] {
-  const out: string[] = [];
-  let field = '';
-  let quoted = false;
-  for (let at = 0; at < record.length; at++) {
-    const char = record[at];
-    if (quoted && char === '"' && record[at + 1] === '"') {
-      field += '"';
-      at++;
-    } else if (char === '"') quoted = !quoted;
-    else if (char === ',' && !quoted) {
-      out.push(field);
-      field = '';
-    } else field += char;
+// The records of a CSV text, each a list of fields: commas and line breaks split them outside double quotes, and "" in
+// quotes is one quote, so a quoted field may span lines.
+function records(text: string): string[][] {
+  const out: string[][] = [];
+  let record: string[] = [];
+  for (const [, raw = '', end = ''] of text.matchAll(/("(?:[^"]|"")*"|[^,\r\n"]*)(,|\r?\n|$)/g)) {
+    record.push(raw.startsWith('"') ? raw.slice(1, -1).replaceAll('""', '"') : raw);
+    if (end === ',') continue;
+    out.push(record);
+    record = [];
+    if (end === '') break;
   }
-  return [...out, field];
+  return out.filter((fields) => fields.length > 1 || fields[0] !== '');
 }
 
 /**
- * The sessions the pinned package's band ledger keeps for project in folder (`<project>.csv`, a session per line under a
- * header that names `cost_usd`), or null where it keeps none.
+ * The sessions the pinned package's band ledger keeps for project in folder (a session per record under a header that names
+ * `cost_usd`, in the file the band names after the project), or null where it keeps none.
  */
 // shortcut: a project is its folder's name, as the band names it, so two clones of one name share a ledger; key it by path once the band does.
 export function sessionsOf(folder: string, project: string): Sessions | null {
   let text: string;
   try {
-    text = readFileSync(join(folder, `${project}.csv`), 'utf8');
+    // The band's file name for a project: each character but a word character, dot or hyphen as an underscore.
+    text = readFileSync(join(folder, `${project.replace(/[^\w.-]/g, '_')}.csv`), 'utf8');
   } catch (error) {
     if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return null;
     throw error;
   }
-  // shortcut: a line break inside a quoted field splits its record, fine while the band writes one-line names.
-  const [header = '', ...records] = text.split(/\r?\n/).filter((line) => line.length > 0);
-  const cost = fields(header).indexOf('cost_usd');
-  if (cost === -1 || records.length === 0) return null;
-  const costUsd = records.reduce((sum, record) => sum + (Number(fields(record)[cost]) || 0), 0);
-  return { count: records.length, costUsd };
+  const [header = [], ...rows] = records(text);
+  const cost = header.indexOf('cost_usd');
+  if (cost === -1 || rows.length === 0) return null;
+  return { count: rows.length, costUsd: rows.reduce((sum, row) => sum + (Number(row[cost]) || 0), 0) };
 }

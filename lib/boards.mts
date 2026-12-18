@@ -62,14 +62,16 @@ export function isRegularFile(filePath: string): boolean {
   }
 }
 
-function boardCard(path: string | null): Card {
+// The board card: Open board where the board is there and open-board can open it, which needs macOS, as CedarLoom runs
+// extension code without the display xdg-open needs; Copy link always.
+function boardCard(path: string | null, platform: NodeJS.Platform): Card {
   if (path === null) return { title: 'Local task board', detail: 'HOME is not set, so the board folder cannot be found.' };
   const ready = isRegularFile(path);
   return {
     title: 'Local task board',
     detail: ready ? 'Ready: the board of your agent sessions.' : 'Not generated yet: the band writes it as your agents work.',
     buttons: [
-      ...(ready ? [{ label: 'Open board', action: 'open-board' }] : []),
+      ...(ready && platform === 'darwin' ? [{ label: 'Open board', action: 'open-board' }] : []),
       { label: 'Copy link', copy: pathToFileURL(path).href },
     ],
   };
@@ -84,18 +86,25 @@ const benchmarkCard: Card = {
 
 const dayOf = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-// A shortcut as a card's item, linked to its line on GitHub where the clone's origin is there.
-const itemOf = (entry: DebtEntry, github: string | null) => ({
+// A shortcut as a card's item, linked to its line at commit on GitHub where the clone's origin is there.
+const itemOf = (entry: DebtEntry, commit: string, github: string | null) => ({
   label: `${entry.file}:${entry.line}`,
   detail: entry.text,
-  ...(github === null ? {} : { url: `${github}/blob/HEAD/${entry.file.split('/').map(encodeURIComponent).join('/')}#L${entry.line}` }),
+  ...(github === null ? {} : { url: `${github}/blob/${commit}/${entry.file.split('/').map(encodeURIComponent).join('/')}#L${entry.line}` }),
 });
+
+// Why a read failed: the first line git wrote to standard error, else the error's first line.
+function whyOf(error: unknown): string {
+  const stderr = error !== null && typeof error === 'object' && 'stderr' in error ? String(error.stderr) : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return [...stderr.split('\n'), ...message.split('\n')].map((line) => line.trim()).find((line) => line.length > 0) ?? '';
+}
 
 // A watched repository's card and its count of shortcuts: the oldest shortcuts, and its band sessions where the band keeps any;
 // a clone git cannot read shows why, and counts none.
 function projectCard({ repo, clone }: Repo, band: string | null): { card: Card; shortcuts: number } {
   try {
-    const debt = debtOf(clone);
+    const { commit, entries: debt } = debtOf(clone);
     const github = githubOf(clone);
     const sessions = band === null ? null : sessionsOf(band, basename(clone));
     const [oldest] = debt;
@@ -106,25 +115,37 @@ function projectCard({ repo, clone }: Repo, band: string | null): { card: Card; 
         { label: 'Shortcuts', value: debt.length },
         ...(sessions === null ? [] : [{ label: 'Sessions', value: sessions.count }, { label: 'Session cost', value: `$${sessions.costUsd.toFixed(2)}` }]),
       ],
-      items: debt.slice(0, LISTED).map((entry) => itemOf(entry, github)),
+      items: debt.slice(0, LISTED).map((entry) => itemOf(entry, commit, github)),
       buttons: github === null ? [] : [{ label: 'Open on GitHub', url: github }],
     };
     return { card, shortcuts: debt.length };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { card: { title: repo, detail: `Not read: ${message.split('\n')[0] ?? ''}` }, shortcuts: 0 };
+    return { card: { title: repo, detail: `Not read: ${whyOf(error)}` }, shortcuts: 0 };
   }
+}
+
+/** What the boards view reads besides its settings: the environment, the platform, the clock and when it stops reading clones. */
+export interface Reading {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly platform: NodeJS.Platform;
+  readonly now: () => number;
+  /** The time, as now gives it, after which no clone is read, so the view prints before CedarLoom's limit of 30 seconds ends it. */
+  readonly until: number;
 }
 
 /**
  * The boards view: the local board, the public benchmark, and a card per watched repository CedarLoom passes, the one with
- * the most shortcuts first.
+ * the most shortcuts first; a repository left when the time is up says so.
  */
-export function buildBoardsView(env: Readonly<Record<string, string | undefined>>, folder: string, repos: readonly Repo[]): BoardsView {
+export function buildBoardsView({ env, platform, now, until }: Reading, folder: string, repos: readonly Repo[]): BoardsView {
   const path = boardPath(env, folder);
   const band = path === null ? null : dirname(path);
+  const late = { title: '', detail: 'Not read in time: the page stops reading clones before CedarLoom ends it at 30 seconds.' };
   const projects = repos.length === 0
     ? [{ title: 'Projects', detail: 'No watched repository has a clone yet: CedarLoom lists each one it watches here.' }]
-    : repos.map((repo) => projectCard(repo, band)).toSorted((a, b) => b.shortcuts - a.shortcuts).map(({ card }) => card);
-  return { cards: [boardCard(path), benchmarkCard, ...projects] };
+    : repos
+      .map((repo) => (now() < until ? projectCard(repo, band) : { card: { ...late, title: repo.repo }, shortcuts: 0 }))
+      .toSorted((a, b) => b.shortcuts - a.shortcuts)
+      .map(({ card }) => card);
+  return { cards: [boardCard(path, platform), benchmarkCard, ...projects] };
 }

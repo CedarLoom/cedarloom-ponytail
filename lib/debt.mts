@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 // The comment marker of a deferred shortcut, as the ponytail-debt skill greps it.
 const MARKER = '(#|//|/[*]) ?(shortcut|ponytail):';
 const TEXT_LIMIT = 160;
+// The commit a ledger reads: the default branch as the last fetch left it, else the checkout.
+const REFS = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'HEAD'] as const;
 
 export interface DebtEntry {
   readonly file: string;
@@ -12,45 +14,65 @@ export interface DebtEntry {
   readonly time: number;
 }
 
-/** A clone's shortcut ledger: every marker, the oldest first. */
-export type Debt = readonly DebtEntry[];
+/** A clone's shortcut ledger at one commit: every marker, the oldest first. */
+export interface Debt {
+  readonly commit: string;
+  readonly entries: readonly DebtEntry[];
+}
 
-// git in clone, with no fsmonitor: a repository's config could name a program for it.
+// git in clone. It reads committed trees only, never the working tree, so no clean or smudge filter runs, and blame takes
+// --no-textconv: a repository's config names no program this runs. No fsmonitor, and no colour, which a user's config may force.
 function git(clone: string, args: readonly string[]): string {
-  return execFileSync('git', ['-c', 'core.fsmonitor=false', '-C', clone, ...args], {
+  return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'color.ui=never', '-C', clone, ...args], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
-// Each tracked file's marker lines, by file: the line number and the comment after the marker.
-function markers(clone: string): Map<string, { line: number; text: string }[]> {
+const exitsOne = (error: unknown) => error !== null && typeof error === 'object' && 'status' in error && error.status === 1;
+
+// The commit of the first of REFS the clone has; a clone without a commit has no ledger.
+function commitOf(clone: string): string {
+  for (const ref of REFS) {
+    try {
+      return git(clone, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).trim();
+    } catch (error) {
+      // rev-parse --verify --quiet exits 1 for a ref the clone lacks.
+      if (!exitsOne(error)) throw error;
+    }
+  }
+  throw new Error('no commit to read: neither the default branch nor HEAD');
+}
+
+// A record of git grep -z -n at commit: the file, the line number and the comment from its marker on, cut to TEXT_LIMIT
+// characters; none for a record that does not parse.
+function hitOf(record: string, commit: string): { file: string; line: number; text: string }[] {
+  const [path, line, ...rest] = record.split('\0');
+  if (path?.startsWith(`${commit}:`) !== true || !/^\d+$/.test(line ?? '') || rest.length === 0) return [];
+  const comment = rest.join('\0');
+  const text = comment.slice(comment.search(/(shortcut|ponytail):/)).replace(/\s*\*\/\s*$/, '').trim();
+  return [{ file: path.slice(commit.length + 1), line: Number(line), text: text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 3)}...` : text }];
+}
+
+// Each file's marker lines at commit, by file.
+function markers(clone: string, commit: string): Map<string, { line: number; text: string }[]> {
   let out: string;
   try {
-    out = git(clone, ['grep', '-z', '-n', '-I', '-E', MARKER]);
+    out = git(clone, ['grep', '-z', '-n', '-I', '-E', MARKER, commit]);
   } catch (error) {
     // git grep exits 1 when nothing matches.
-    if (error !== null && typeof error === 'object' && 'status' in error && error.status === 1) return new Map();
+    if (exitsOne(error)) return new Map();
     throw error;
   }
   const byFile = new Map<string, { line: number; text: string }[]>();
-  for (const hit of out.split('\n').flatMap(hitOf)) byFile.set(hit.file, [...(byFile.get(hit.file) ?? []), hit]);
+  for (const hit of out.split('\n').flatMap((record) => hitOf(record, commit))) byFile.set(hit.file, [...(byFile.get(hit.file) ?? []), hit]);
   return byFile;
 }
 
-// A line of git grep -z -n: the file, the line number and the comment from its marker on, cut to TEXT_LIMIT characters.
-function hitOf(row: string): { file: string; line: number; text: string }[] {
-  const [file, line, ...rest] = row.split('\0');
-  if (file === undefined || line === undefined || rest.length === 0) return [];
-  const comment = rest.join('\0');
-  const text = comment.slice(comment.search(/(shortcut|ponytail):/)).replace(/\s*\*\/\s*$/, '').trim();
-  return [{ file, line: Number(line), text: text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 3)}...` : text }];
-}
-
-// The author time of each of lines in file, by line number, from one blame of those lines.
-function blameTimes(clone: string, file: string, lines: readonly number[]): Map<number, number> {
-  const out = git(clone, ['blame', '--line-porcelain', ...lines.flatMap((line) => ['-L', `${line},+1`]), '--', file]);
+// The author time of each of lines in file at commit, by line number, from one blame of those lines.
+function blameTimes(clone: string, commit: string, file: string, lines: readonly number[]): Map<number, number> {
+  const out = git(clone, ['blame', '--no-textconv', '--line-porcelain', ...lines.flatMap((line) => ['-L', `${line},+1`]), commit, '--', file]);
   const times = new Map<number, number>();
   let at = 0;
   for (const row of out.split('\n')) {
@@ -61,14 +83,15 @@ function blameTimes(clone: string, file: string, lines: readonly number[]): Map<
   return times;
 }
 
-/** The shortcut ledger of clone: each marker comment in a tracked file with when its line last changed, the oldest first. */
+/** The shortcut ledger of clone at its default branch: each marker comment with when its line last changed, the oldest first. */
 export function debtOf(clone: string): Debt {
+  const commit = commitOf(clone);
   const entries: DebtEntry[] = [];
-  for (const [file, hits] of markers(clone)) {
-    const times = blameTimes(clone, file, hits.map(({ line }) => line));
+  for (const [file, hits] of markers(clone, commit)) {
+    const times = blameTimes(clone, commit, file, hits.map(({ line }) => line));
     for (const { line, text } of hits) entries.push({ file, line, text, time: times.get(line) ?? 0 });
   }
-  return entries.toSorted((a, b) => a.time - b.time || a.file.localeCompare(b.file) || a.line - b.line);
+  return { commit, entries: entries.toSorted((a, b) => a.time - b.time || a.file.localeCompare(b.file) || a.line - b.line) };
 }
 
 /** The https address of the GitHub repository clone's origin names, or null for an origin elsewhere. */

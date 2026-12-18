@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -16,6 +16,9 @@ function withTempHome(fn: (home: string) => void): void {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// What a test's boards view reads: HOME, the platform, a fixed clock and no time limit unless until says otherwise.
+const reading = (home: string, platform: NodeJS.Platform = 'darwin', until = Infinity) => ({ env: { HOME: home }, platform, now: () => 0, until });
 
 function writeBoard(home: string): string {
   const bandDir = join(home, '.config', 'ponytail', 'band');
@@ -44,20 +47,20 @@ function run(home: string, args: readonly string[], settings = '{}\n'): ReturnTy
   });
 }
 
-await test('the board card offers Open board and its link while board.html is a regular file, else its link only', () => {
+await test('the board card offers Open board on macOS and its link while board.html is a regular file, else its link only', () => {
   withTempHome((home) => {
     const boardFile = join(home, '.config', 'ponytail', 'band', 'board.html');
-    const missing = buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER, []).cards[0];
+    const missing = buildBoardsView(reading(home), DEFAULT_BOARD_FOLDER, []).cards[0];
     assert.deepEqual(missing?.buttons, [{ label: 'Copy link', copy: pathToFileURL(boardFile).href }]);
 
     mkdirSync(join(home, '.config', 'ponytail', 'band'), { recursive: true });
     writeFileSync(join(home, 'other.html'), 'x');
     symlinkSync(join(home, 'other.html'), boardFile);
-    assert.equal(buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER, []).cards[0]?.buttons?.length, 1);
+    assert.equal(buildBoardsView(reading(home), DEFAULT_BOARD_FOLDER, []).cards[0]?.buttons?.length, 1);
 
     rmSync(boardFile);
     writeBoard(home);
-    assert.deepEqual(buildBoardsView({ HOME: home }, DEFAULT_BOARD_FOLDER, []).cards[0], {
+    assert.deepEqual(buildBoardsView(reading(home), DEFAULT_BOARD_FOLDER, []).cards[0], {
       title: 'Local task board',
       detail: 'Ready: the board of your agent sessions.',
       buttons: [
@@ -65,30 +68,37 @@ await test('the board card offers Open board and its link while board.html is a 
         { label: 'Copy link', copy: pathToFileURL(boardFile).href },
       ],
     });
+    // Elsewhere open-board has no display to open it on.
+    assert.deepEqual(buildBoardsView(reading(home, 'linux'), DEFAULT_BOARD_FOLDER, []).cards[0]?.buttons, [
+      { label: 'Copy link', copy: pathToFileURL(boardFile).href },
+    ]);
   });
 });
 
 await test('without HOME the board card says why and offers nothing', () => {
-  assert.deepEqual(buildBoardsView({ HOME: 'relative/home' }, DEFAULT_BOARD_FOLDER, []).cards[0], {
+  assert.deepEqual(buildBoardsView({ ...reading('relative/home') }, DEFAULT_BOARD_FOLDER, []).cards[0], {
     title: 'Local task board',
     detail: 'HOME is not set, so the board folder cannot be found.',
   });
 });
 
-function git(dir: string, args: readonly string[], date = '2026-01-02T10:00:00Z'): void {
-  execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+function git(dir: string, args: readonly string[], date = '2026-01-02T10:00:00Z'): string {
+  return execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
     cwd: dir,
+    encoding: 'utf8',
     env: { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com', GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date, GIT_CONFIG_GLOBAL: '/dev/null' },
-    stdio: 'ignore',
-  });
+  }).trim();
 }
 
-// A clone of acme/app with three shortcuts in two commits and one in an untracked file, and a band ledger of two sessions.
+// A clone of acme/app in a folder named "my app": three shortcuts in two commits, one only in the working tree, a clean
+// filter and a textconv its config names that must never run, a user config that forces colour, and a band ledger of two
+// sessions, one named over two lines. Its last commit.
 function project(home: string): string {
-  const clone = join(home, 'work', 'app');
+  const clone = join(home, 'work', 'my app');
   mkdirSync(join(clone, 'src dir'), { recursive: true });
   git(clone, ['init', '-q', '-b', 'main']);
   git(clone, ['remote', 'add', 'origin', 'git@github.com:acme/app.git']);
+  writeFileSync(join(clone, '.gitattributes'), '*.ts filter=probe diff=probe\n');
   writeFileSync(join(clone, 'src dir', 'cache.ts'), 'const a = 1;\n// shortcut: one process only, lock it when two run\n');
   writeFileSync(join(clone, 'run.py'), '# ponytail: first 100 rows, page when more\n/* not a marker: keyboard shortcut: ctrl+k */\n');
   git(clone, ['add', '-A']);
@@ -96,29 +106,34 @@ function project(home: string): string {
   writeFileSync(join(clone, 'list.ts'), 'x;\n/* shortcut: no retry, retry when the API flakes */\n');
   git(clone, ['add', '-A']);
   git(clone, ['commit', '-q', '-m', 'two'], '2026-03-04T10:00:00Z');
-  writeFileSync(join(clone, 'draft.ts'), '// shortcut: untracked, not listed\n');
+  writeFileSync(join(clone, 'list.ts'), '// shortcut: uncommitted, not listed\nx;\n/* shortcut: no retry, retry when the API flakes */\n');
+  git(clone, ['config', 'filter.probe.clean', `touch ${join(home, 'clean-ran')}; cat`]);
+  git(clone, ['config', 'diff.probe.textconv', `touch ${join(home, 'textconv-ran')}; cat`]);
+  writeFileSync(join(home, '.gitconfig'), '[color]\n\tui = always\n');
   const band = join(home, '.config', 'ponytail', 'band');
   mkdirSync(band, { recursive: true });
-  writeFileSync(join(band, 'app.csv'), 'key,started,project,name,cost_usd,turns\na,2026-12-01 10:00,app,"Fix it, then ""ship""",1.25,3\nb,2026-12-02 10:00,app,Plain,2.5,1\n');
-  return clone;
+  writeFileSync(join(band, 'my_app.csv'), 'key,started,project,name,cost_usd,turns\na,2026-12-01 10:00,app,"Fix it,\nthen ""ship""",1.25,3\nb,2026-12-02 10:00,app,Plain,2.5,1\n');
+  return git(clone, ['rev-parse', 'HEAD']);
 }
 
-await test('boards prints a card per watched repository: its shortcuts, the oldest first and linked on GitHub, and its band sessions', () => {
+await test('boards prints a card per watched repository: its committed shortcuts, the oldest first and linked on GitHub, and its band sessions', () => {
   withTempHome((home) => {
-    const clone = project(home);
+    const commit = project(home);
     const empty = join(home, 'work', 'empty');
     mkdirSync(empty, { recursive: true });
     git(empty, ['init', '-q', '-b', 'main']);
     git(empty, ['remote', 'add', 'origin', 'https://gitlab.com/acme/empty.git']);
+    git(empty, ['commit', '-q', '--allow-empty', '-m', 'one']);
     const repos = [
       { repo: 'acme/empty', clone: empty },
-      { repo: 'acme/app', clone },
+      { repo: 'acme/app', clone: join(home, 'work', 'my app') },
       { repo: 'acme/gone', clone: join(home, 'work', 'gone') },
     ];
     const result = run(home, ['boards', JSON.stringify({ repos })]);
     assert.equal(result.status, 0, String(result.stderr));
     const cards = cardsOf(result.stdout);
     assert.deepEqual(cards.map(({ title }) => title), ['Local task board', 'Public benchmark', 'acme/app', 'acme/empty', 'acme/gone']);
+    const at = `https://github.com/acme/app/blob/${commit}`;
     assert.deepEqual(cards[2], {
       title: 'acme/app',
       detail: 'The oldest from 2026-01-02; the 3 oldest:',
@@ -128,17 +143,40 @@ await test('boards prints a card per watched repository: its shortcuts, the olde
         { label: 'Session cost', value: '$3.75' },
       ],
       items: [
-        { label: 'run.py:1', detail: 'ponytail: first 100 rows, page when more', url: 'https://github.com/acme/app/blob/HEAD/run.py#L1' },
-        { label: 'src dir/cache.ts:2', detail: 'shortcut: one process only, lock it when two run', url: 'https://github.com/acme/app/blob/HEAD/src%20dir/cache.ts#L2' },
-        { label: 'list.ts:2', detail: 'shortcut: no retry, retry when the API flakes', url: 'https://github.com/acme/app/blob/HEAD/list.ts#L2' },
+        { label: 'run.py:1', detail: 'ponytail: first 100 rows, page when more', url: `${at}/run.py#L1` },
+        { label: 'src dir/cache.ts:2', detail: 'shortcut: one process only, lock it when two run', url: `${at}/src%20dir/cache.ts#L2` },
+        { label: 'list.ts:2', detail: 'shortcut: no retry, retry when the API flakes', url: `${at}/list.ts#L2` },
       ],
       buttons: [{ label: 'Open on GitHub', url: 'https://github.com/acme/app' }],
     });
+    assert.equal(existsSync(join(home, 'clean-ran')), false);
+    assert.equal(existsSync(join(home, 'textconv-ran')), false);
     assert.deepEqual(cards[3], { title: 'acme/empty', detail: 'No shortcuts deferred.', stats: [{ label: 'Shortcuts', value: 0 }], items: [], buttons: [] });
-    assert.match(JSON.stringify(cards[4]), /"detail":"Not read: /);
+    assert.match(String(cards[4]?.['detail']), /^Not read: (?!Command failed)/);
   });
 });
 
+await test('a clone without a checkout, as the watcher keeps one, is read at its default branch', () => {
+  withTempHome((home) => {
+    const commit = project(home);
+    const bare = join(home, 'work', 'kept');
+    mkdirSync(bare, { recursive: true });
+    git(bare, ['init', '-q', '-b', 'main']);
+    git(bare, ['remote', 'add', 'origin', 'https://github.com/acme/app.git']);
+    git(bare, ['fetch', '-q', join(home, 'work', 'my app'), 'main:refs/remotes/origin/main']);
+    const [card] = buildBoardsView(reading(home), DEFAULT_BOARD_FOLDER, [{ repo: 'acme/app', clone: bare }]).cards.slice(2);
+    assert.equal(card?.stats?.[0]?.value, 3);
+    assert.equal(card?.items?.[0]?.url, `https://github.com/acme/app/blob/${commit}/run.py#L1`);
+  });
+});
+
+await test('a repository left once the time to read clones is up says so', () => {
+  withTempHome((home) => {
+    project(home);
+    const [card] = buildBoardsView(reading(home, 'darwin', 0), DEFAULT_BOARD_FOLDER, [{ repo: 'acme/app', clone: join(home, 'work', 'my app') }]).cards.slice(2);
+    assert.deepEqual(card, { title: 'acme/app', detail: 'Not read in time: the page stops reading clones before CedarLoom ends it at 30 seconds.' });
+  });
+});
 await test('boards without watched repositories shows a projects card that says so', () => {
   withTempHome((home) => {
     const result = run(home, ['boards']);

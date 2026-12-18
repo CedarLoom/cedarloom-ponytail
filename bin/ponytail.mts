@@ -42,6 +42,8 @@ function boardFolderFromStdin(raw: string): string {
   return folder;
 }
 
+// How long boards reads clones: CedarLoom ends an extension command at 30 seconds, and the view must print before then.
+const READ_MS = 20_000;
 const REPO = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+){1,2}$/;
 
 // The watched repositories of the JSON argument CedarLoom passes the boards command, `{"repos": [{"repo", "clone"}]}`; none without it.
@@ -77,7 +79,8 @@ async function main(): Promise<number> {
     return 2;
   }
   const folder = boardFolderFromStdin(await readBoundedStdin());
-  const output = command === 'boards' ? buildBoardsView(process.env, folder, reposFromArgument(process.argv[3])) : await openBoard(folder);
+  const reading = { env: process.env, platform: process.platform, now: Date.now, until: Date.now() + READ_MS };
+  const output = command === 'boards' ? buildBoardsView(reading, folder, reposFromArgument(process.argv[3])) : await openBoard(folder);
   process.stdout.write(`${JSON.stringify(output)}\n`);
   return 0;
 }
