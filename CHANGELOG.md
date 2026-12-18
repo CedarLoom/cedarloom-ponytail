@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.2.2...v0.3.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* ext run ponytail boards prints {"cards": [...]} instead of {"items": [...]}, and the manifest needs a CedarLoom version that takes the cards view kind and repos.
+
+### Features
+
+* the boards page shows cards with actions and the shortcut debt of each watched repository ([#19](https://github.com/CedarLoom/cedarloom-ponytail/issues/19)) ([1c81efe](https://github.com/CedarLoom/cedarloom-ponytail/commit/1c81efe9d574e418a546fcc9e4bc4e79a2be7ee6))
+
+
+### Documentation
+
+* write down the CI deviations from the shared checklist ([#24](https://github.com/CedarLoom/cedarloom-ponytail/issues/24)) ([83b352f](https://github.com/CedarLoom/cedarloom-ponytail/commit/83b352f3fc67eccb7d393f96f8d0408b6d57f830))
+
 ## [0.2.2](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.2.1...v0.2.2) (2026-12-18)
 
 
