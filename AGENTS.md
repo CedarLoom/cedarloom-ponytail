@@ -27,4 +27,4 @@ This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`): `
 
 ## CI deviations
 
-- CI runs its pull request checks in `checks.yml` and the title check through `reusable-pr-title.yml` of CedarLoom/.github instead of calling the shared `gates.yml` of LandinHaus/workflows, as the CI checklist in LandinHaus/workflows [`docs/ci-conventions.md`](https://github.com/LandinHaus/workflows/blob/main/docs/ci-conventions.md) asks. [CedarLoom/.github#49](https://github.com/CedarLoom/.github/issues/49) moves them to `gates.yml` after the docs pass.
+- CI runs its pull request checks in `checks.yml` and the title check through `reusable-pr-title.yml` of CedarLoom/.github, a deviation from the CI checklist in LandinHaus/workflows [`docs/ci-conventions.md`](https://github.com/LandinHaus/workflows/blob/main/docs/ci-conventions.md), which asks for its shared `gates.yml`. [CedarLoom/.github#49](https://github.com/CedarLoom/.github/issues/49) moves them to `gates.yml` after the docs pass.
