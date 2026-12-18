@@ -51,6 +51,17 @@
       "command": "boards"
     }
   ],
+  "settings": [
+    {
+      "name": "board-folder",
+      "description": "Folder the boards view reads board.html from, as an absolute path or ~/... Default ~/.config/ponytail/band. Set it to $XDG_CONFIG_HOME/ponytail/band when the agent runs with XDG_CONFIG_HOME set.",
+      "schema": {
+        "type": "string",
+        "minLength": 2,
+        "pattern": "^(/|~/)"
+      }
+    }
+  ],
   "agentPlugins": [
     {
       "name": "ponytail",
