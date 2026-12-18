@@ -102,21 +102,29 @@ function whyOf(error: unknown): string {
 
 const LATE = 'Not read in time: the page stops reading clones before CedarLoom ends it at 30 seconds.';
 
+// The band sessions of clone as figures, where the band keeps any, or why its ledger could not be read.
+function sessionStats(band: string | null, clone: string): { stats: NonNullable<Card['stats']>; why: string } {
+  try {
+    const sessions = band === null ? null : sessionsOf(band, basename(clone));
+    const stats = sessions === null ? [] : [{ label: 'Sessions', value: sessions.count }, { label: 'Session cost', value: `$${sessions.costUsd.toFixed(2)}` }];
+    return { stats, why: '' };
+  } catch (error) {
+    return { stats: [], why: ` Sessions not read: ${whyOf(error)}` };
+  }
+}
+
 // A watched repository's card and its count of shortcuts: the oldest shortcuts, and its band sessions where the band keeps any;
 // a clone git cannot read, or not within left milliseconds, shows why, and counts none.
 function projectCard({ repo, clone }: Repo, band: string | null, left: () => number): { card: Card; shortcuts: number } {
   try {
     const { commit, entries: debt } = debtOf(clone, left);
-    const github = githubOf(clone);
-    const sessions = band === null ? null : sessionsOf(band, basename(clone));
+    const github = githubOf(clone, left);
+    const sessions = sessionStats(band, clone);
     const [oldest] = debt;
     const card: Card = {
       title: repo,
-      detail: oldest === undefined ? 'No shortcuts deferred.' : `The oldest from ${dayOf(oldest.time)}; the ${Math.min(debt.length, LISTED)} oldest:`,
-      stats: [
-        { label: 'Shortcuts', value: debt.length },
-        ...(sessions === null ? [] : [{ label: 'Sessions', value: sessions.count }, { label: 'Session cost', value: `$${sessions.costUsd.toFixed(2)}` }]),
-      ],
+      detail: `${oldest === undefined ? 'No shortcuts deferred.' : `The oldest from ${dayOf(oldest.time)}; the ${Math.min(debt.length, LISTED)} oldest:`}${sessions.why}`,
+      stats: [{ label: 'Shortcuts', value: debt.length }, ...sessions.stats],
       items: debt.slice(0, LISTED).map((entry) => itemOf(entry, commit, github)),
       buttons: github === null ? [] : [{ label: 'Open on GitHub', url: github }],
     };

@@ -51,14 +51,10 @@ function commitOf(run: Git): string {
   throw new Error('no commit to read: neither the default branch nor HEAD');
 }
 
-// A record of git grep -z -n at commit: the file, the line number and the comment from its marker on, cut to TEXT_LIMIT
-// characters; none for a record that does not parse.
-function hitOf(record: string, commit: string): { file: string; line: number; text: string }[] {
-  const [path, line, ...rest] = record.split('\0');
-  if (path?.startsWith(`${commit}:`) !== true || !/^\d+$/.test(line ?? '') || rest.length === 0) return [];
-  const comment = rest.join('\0');
+// A marker line from its comment marker on, cut to TEXT_LIMIT characters.
+function textOf(comment: string): string {
   const text = comment.slice(comment.search(/(shortcut|ponytail):/)).replace(/\s*\*\/\s*$/, '').trim();
-  return [{ file: path.slice(commit.length + 1), line: Number(line), text: text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 3)}...` : text }];
+  return text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 3)}...` : text;
 }
 
 // Each file's marker lines at commit, by file.
@@ -72,7 +68,12 @@ function markers(run: Git, commit: string): Map<string, { line: number; text: st
     throw error;
   }
   const byFile = new Map<string, { line: number; text: string }[]>();
-  for (const hit of out.split('\n').flatMap((record) => hitOf(record, commit))) byFile.set(hit.file, [...(byFile.get(hit.file) ?? []), hit]);
+  // Each record is <commit>:<file> NUL <line> NUL <text>, and a file name may hold a line break.
+  for (const [, file = '', line, comment = ''] of out.matchAll(new RegExp(`^${commit}:([^\\0]*)\\0(\\d+)\\0(.*)$`, 'gm'))) {
+    const hits = byFile.get(file) ?? [];
+    if (hits.length === 0) byFile.set(file, hits);
+    hits.push({ line: Number(line), text: textOf(comment) });
+  }
   return byFile;
 }
 
@@ -104,9 +105,16 @@ export function debtOf(clone: string, left: () => number = () => Infinity): Debt
   return { commit, entries: entries.toSorted((a, b) => a.time - b.time || a.file.localeCompare(b.file) || a.line - b.line) };
 }
 
-/** The https address of the GitHub repository clone's origin names, or null for an origin elsewhere. */
-export function githubOf(clone: string): string | null {
-  const origin = git(clone, ['remote', 'get-url', 'origin']).trim();
+/** The https address of the GitHub repository clone's origin names, or null for an origin elsewhere or none. */
+export function githubOf(clone: string, left: () => number = () => Infinity): string | null {
+  let origin: string;
+  try {
+    origin = git(clone, ['config', '--get', 'remote.origin.url'], left).trim();
+  } catch (error) {
+    // git config --get exits 1 for a key the config lacks.
+    if (exitsOne(error)) return null;
+    throw error;
+  }
   const slug = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(origin)?.[1];
   return slug === undefined ? null : `https://github.com/${slug}`;
 }

@@ -90,7 +90,7 @@ function git(dir: string, args: readonly string[], date = '2026-01-02T10:00:00Z'
   }).trim();
 }
 
-// A clone of acme/app in a folder named "my app": three shortcuts in two commits, one only in the working tree, a clean
+// A clone of acme/app in a folder named "my app": four shortcuts in two commits, one in a file named over two lines, one only in the working tree, a clean
 // filter and a textconv its config names that must never run, a user config that forces colour, and a band ledger of two
 // sessions, one named over two lines. Its last commit.
 function project(home: string): string {
@@ -104,6 +104,7 @@ function project(home: string): string {
   git(clone, ['add', '-A']);
   git(clone, ['commit', '-q', '-m', 'one']);
   writeFileSync(join(clone, 'list.ts'), 'x;\n/* shortcut: no retry, retry when the API flakes */\n');
+  writeFileSync(join(clone, 'odd\nname.ts'), 'y;\n// shortcut: a file name over two lines\n');
   git(clone, ['add', '-A']);
   git(clone, ['commit', '-q', '-m', 'two'], '2026-03-04T10:00:00Z');
   writeFileSync(join(clone, 'list.ts'), '// shortcut: uncommitted, not listed\nx;\n/* shortcut: no retry, retry when the API flakes */\n');
@@ -122,7 +123,6 @@ await test('boards prints a card per watched repository: its committed shortcuts
     const empty = join(home, 'work', 'empty');
     mkdirSync(empty, { recursive: true });
     git(empty, ['init', '-q', '-b', 'main']);
-    git(empty, ['remote', 'add', 'origin', 'https://gitlab.com/acme/empty.git']);
     git(empty, ['commit', '-q', '--allow-empty', '-m', 'one']);
     const repos = [
       { repo: 'acme/empty', clone: empty },
@@ -136,9 +136,9 @@ await test('boards prints a card per watched repository: its committed shortcuts
     const at = `https://github.com/acme/app/blob/${commit}`;
     assert.deepEqual(cards[2], {
       title: 'acme/app',
-      detail: 'The oldest from 2026-01-02; the 3 oldest:',
+      detail: 'The oldest from 2026-01-02; the 4 oldest:',
       stats: [
-        { label: 'Shortcuts', value: 3 },
+        { label: 'Shortcuts', value: 4 },
         { label: 'Sessions', value: 2 },
         { label: 'Session cost', value: '$3.75' },
       ],
@@ -146,6 +146,7 @@ await test('boards prints a card per watched repository: its committed shortcuts
         { label: 'run.py:1', detail: 'ponytail: first 100 rows, page when more', url: `${at}/run.py#L1` },
         { label: 'src dir/cache.ts:2', detail: 'shortcut: one process only, lock it when two run', url: `${at}/src%20dir/cache.ts#L2` },
         { label: 'list.ts:2', detail: 'shortcut: no retry, retry when the API flakes', url: `${at}/list.ts#L2` },
+        { label: 'odd\nname.ts:2', detail: 'shortcut: a file name over two lines', url: `${at}/odd%0Aname.ts#L2` },
       ],
       buttons: [{ label: 'Open on GitHub', url: 'https://github.com/acme/app' }],
     });
@@ -165,7 +166,7 @@ await test('a clone without a checkout, as the watcher keeps one, is read at its
     git(bare, ['remote', 'add', 'origin', 'https://github.com/acme/app.git']);
     git(bare, ['fetch', '-q', join(home, 'work', 'my app'), 'main:refs/remotes/origin/main']);
     const [card] = buildBoardsView(reading(home), DEFAULT_BOARD_FOLDER, [{ repo: 'acme/app', clone: bare }]).cards.slice(2);
-    assert.equal(card?.stats?.[0]?.value, 3);
+    assert.equal(card?.stats?.[0]?.value, 4);
     assert.equal(card?.items?.[0]?.url, `https://github.com/acme/app/blob/${commit}/run.py#L1`);
   });
 });
