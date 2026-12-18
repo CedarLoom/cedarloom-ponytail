@@ -24,7 +24,3 @@ This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`): `
 - Public text never names other tools or products; attribution is only "Eike Landin maintains ...".
 - Every file is MIT through `REUSE.toml`.
 - Add a test only when it fails with the change reverted and checks the behavior directly.
-
-## CI deviations
-
-- CI runs its pull request checks in `checks.yml` and the title check through `reusable-pr-title.yml` of CedarLoom/.github, a deviation from the CI checklist in LandinHaus/workflows [`docs/ci-conventions.md`](https://github.com/LandinHaus/workflows/blob/main/docs/ci-conventions.md), which asks for its shared `gates.yml`. [CedarLoom/.github#49](https://github.com/CedarLoom/.github/issues/49) moves them to `gates.yml` after the docs pass.
