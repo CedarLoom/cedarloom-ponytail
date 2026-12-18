@@ -22,7 +22,7 @@ cedarloom ext run ponytail boards --json
 
 The agent plugin runs the hooks of the pinned `@dietrichgebert/ponytail` version (`5.4.0`), which it finds through `PONYTAIL_PACKAGE_DIR`, a `node_modules` folder above the plugin, `NODE_PATH`, or the local plugin cache. Install that version where one of them reaches it; without it, each hook stops with a message that names the version.
 
-The `boards` view reads the board under `$HOME/.config/ponytail/band/`; with `XDG_CONFIG_HOME` set, the agent plugin writes it under that folder instead (CedarLoom/cedarloom-ponytail#7).
+The `boards` view reads the board under `$HOME/.config/ponytail/band/`. The hooks this extension registers do not write `board.html`. The pinned package writes it through its band module (`hooks/band/register.tsx`, listed in `hooks/claude-band.json`), which this extension does not register. With `XDG_CONFIG_HOME` set, that module writes under `$XDG_CONFIG_HOME/ponytail/band/` instead (CedarLoom/cedarloom-ponytail#7).
 
 ## Development
 
