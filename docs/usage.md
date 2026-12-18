@@ -2,10 +2,26 @@
 
 ## What it adds
 
-- **View `boards`** (`/x/ponytail/boards`): lists the local task board (`board.html` in the folder the `board-folder` setting names, with readiness status) and the public benchmark (`https://ponytail.dev/#benchmark`).
-- **Command `boards`**: prints the `boards` list payload as schema-checked JSON for CedarLoom.
+- **View `boards`** (`/x/ponytail/boards`): a page of cards, described in [The boards page](#the-boards-page).
+- **Command `boards`**: prints the page's cards as schema-checked JSON. It sets `repos`, so CedarLoom passes it the watched repositories and their clones.
+- **Action `open-board`**: opens the local board with the system's opener (`open` on macOS, `xdg-open` elsewhere), after you confirm it.
 - **Setting `board-folder`**: the folder that holds `board.html`, as an absolute path or `~/...`; default `~/.config/ponytail/band`.
 - **Agent plugin `ponytail`** (`plugin/`): delegates the Ponytail lifecycle hooks to the pinned `@dietrichgebert/ponytail` package without duplicating its code.
+
+## The boards page
+
+- **Local task board**: whether `board.html` is there. On macOS, Open board runs `open-board`; Copy link copies its `file://` link, which a page of the app cannot open itself.
+- **Public benchmark**: the published gain of the pinned package against the same agent without it (lines of code, output tokens, cost, time), and Open benchmark.
+- **One card per watched repository** with a clone, the one with the most shortcuts first:
+  - its shortcut debt: the `shortcut:` and `ponytail:` comments in the files of its default branch (`origin/HEAD`, else `origin/main` or `origin/master`, else `HEAD`), with the date of the oldest by `git blame`, and the five oldest as `file:line` links to that commit on GitHub where the origin is there; uncommitted changes do not count;
+  - its sessions and their cost, where the band keeps a ledger for the clone's folder name (`<folder>.csv` in the board folder);
+  - Open on GitHub, for a GitHub origin.
+- A repository git cannot read shows why on its card. Without a watched repository, one card says so.
+- The page reads clones for 20 seconds at most, so CedarLoom's 30-second limit never ends it; each repository it did not read in that time gets a card that says so.
+
+The page needs a CedarLoom version whose extensions take the `cards` view kind and `repos`: an older one refuses the manifest at `cedarloom ext add` and `ext update`.
+
+The page offers Open board on macOS only: CedarLoom runs extension code without `DISPLAY`, so `xdg-open` fails on Linux. Copy link works everywhere.
 
 ## The pinned package
 

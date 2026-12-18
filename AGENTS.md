@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`): `cedarloom-extension.json` is the manifest, `bin/ponytail.mts` and `lib/boards.mts` provide the `boards` command and view, and `plugin/` provides the agent plugin backed by the pinned `@dietrichgebert/ponytail` dependency. Sources run directly on Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, with native TypeScript type stripping; there is no build step.
+This repository holds the CedarLoom Ponytail extension (`cedarloom-ponytail`): `cedarloom-extension.json` is the manifest, `bin/ponytail.mts` and `lib/` provide the `boards` command and its cards view and the `open-board` action, and `plugin/` provides the agent plugin backed by the pinned `@dietrichgebert/ponytail` dependency. Sources run directly on Node.js 22.x at 22.18.0 or later, or Node.js 24.3.0 or later, with native TypeScript type stripping; there is no build step.
 
 ## Commands
 
