@@ -1,54 +1,151 @@
 {
   "id": "ponytail",
   "version": "0.2.2",
-  "description": "Ponytail agent plugin and board links for CedarLoom.",
+  "description": "Ponytail agent plugin, and a page of its board, its benchmark and the shortcut debt of each watched repository.",
   "commands": [
     {
       "name": "boards",
-      "description": "List the local task board and the public benchmark link.",
+      "description": "Print the cards of the boards view: the local board, the public benchmark and each watched repository's shortcut debt.",
       "argv": [
         "bin/ponytail.mts",
         "boards"
       ],
+      "repos": true,
       "output": {
         "type": "object",
         "required": [
-          "items"
+          "cards"
         ],
+        "additionalProperties": false,
         "properties": {
-          "items": {
+          "cards": {
             "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
+            "minItems": 3,
             "items": {
               "type": "object",
               "required": [
-                "label",
-                "detail"
+                "title"
               ],
+              "additionalProperties": false,
               "properties": {
-                "label": {
+                "title": {
                   "type": "string",
                   "minLength": 1
                 },
                 "detail": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
+                },
+                "stats": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "items": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string",
+                        "pattern": "^https://"
+                      }
+                    }
+                  }
+                },
+                "buttons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "url": {
+                        "type": "string",
+                        "pattern": "^https://"
+                      },
+                      "copy": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "const": "open-board"
+                      }
+                    },
+                    "minProperties": 2,
+                    "maxProperties": 2
+                  }
                 }
-              },
-              "additionalProperties": false
+              }
             }
           }
-        },
-        "additionalProperties": false
+        }
       }
     }
   ],
   "views": [
     {
       "name": "boards",
-      "kind": "list",
+      "kind": "cards",
       "command": "boards"
+    }
+  ],
+  "actions": [
+    {
+      "name": "open-board",
+      "description": "Open the local task board in your browser.",
+      "view": "boards",
+      "argv": [
+        "bin/ponytail.mts",
+        "open-board"
+      ],
+      "output": {
+        "type": "object",
+        "required": [
+          "opened"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "opened": {
+            "type": "string",
+            "pattern": "^file://"
+          }
+        }
+      }
     }
   ],
   "settings": [

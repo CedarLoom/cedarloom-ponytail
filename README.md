@@ -2,7 +2,7 @@
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-eikelandin-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/eikelandin)
 
-A CedarLoom extension that provides the Ponytail agent plugin for workers and a view with links to the local Ponytail task board and the public benchmark.
+A CedarLoom extension that provides the Ponytail agent plugin for workers and a page with the local Ponytail task board, the public benchmark and the shortcut debt of each watched repository.
 
 ## Install
 
@@ -17,7 +17,7 @@ The agent plugin needs `@dietrichgebert/ponytail` `5.4.0` where it can find it (
 
 ## Quick start
 
-Open the `boards` view at `/x/ponytail/boards` in the CedarLoom app, or print its list:
+Open the `boards` view at `/x/ponytail/boards` in the CedarLoom app, or print its cards:
 
 ```sh
 cedarloom ext run ponytail boards --json
