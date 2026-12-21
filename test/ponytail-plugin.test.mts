@@ -125,6 +125,7 @@ await test('resolver refuses a changed release file', () => {
       ['hooks/band/ledger.js', (root) => appendFileSync(join(root, 'hooks', 'band', 'ledger.js'), '\n')],
       ['skills/ponytail/SKILL.md', (root) => rmSync(join(root, 'skills', 'ponytail', 'SKILL.md'))],
       ['hooks/ponytail-config', (root) => writeFileSync(join(root, 'hooks', 'ponytail-config'), '')],
+      ['hooks/band/package.json', (root) => writeFileSync(join(root, 'hooks', 'band', 'package.json'), '{"type":"module"}')],
       // The hooks would run from alt/hooks and read alt/skills, which nothing hashed.
       ['hooks/ponytail-activate.js', (root) => {
         mkdirSync(join(root, 'alt'));

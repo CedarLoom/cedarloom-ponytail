@@ -100,7 +100,8 @@ function changedReleaseFile(root: string): string | null {
     const shadow = file.replace(/\.js$/, '');
     if (shadow !== file && existsSync(join(root, shadow))) return shadow;
   }
-  return null;
+  // The release has none of these, and one would change how Node.js reads the hooks.
+  return ['hooks/package.json', 'hooks/band/package.json'].find((file) => existsSync(join(root, file))) ?? null;
 }
 
 export function isAllowedHook(value: string): value is PonytailHook {
