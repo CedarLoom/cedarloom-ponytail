@@ -27,6 +27,8 @@ The page offers Open board on macOS only: CedarLoom runs extension code without 
 
 The agent plugin runs the hooks of the pinned `@dietrichgebert/ponytail` version (`5.4.0`), which it finds through `PONYTAIL_PACKAGE_DIR`, a `node_modules` folder above the plugin, `NODE_PATH`, or the local plugin cache. Install that version where one of them reaches it; without it, each hook stops with a message that names the version.
 
+A folder that reports version `5.4.0` counts only when the files its hooks load are byte for byte those of that release, by the SHA-256 hashes in `plugin/hooks/resolve.mts`, and no symlink leads to one of them; else it is skipped with a message that names it and the file that differs. A plugin cache copy can hold newer files under the same version number: install the release with `npm install @dietrichgebert/ponytail@5.4.0` and set `PONYTAIL_PACKAGE_DIR` to its folder.
+
 ## The board folder
 
 The hooks this extension registers do not write `board.html`. The pinned package writes it through its band module (`hooks/band/register.tsx`, listed in `hooks/claude-band.json`), which this extension does not register. That module writes under `~/.config/ponytail/band/`, the default of `board-folder`, or under `$XDG_CONFIG_HOME/ponytail/band/` when the agent runs with `XDG_CONFIG_HOME` set. CedarLoom passes extension commands no `XDG_CONFIG_HOME`, so in that case set the folder yourself, with the path written out:

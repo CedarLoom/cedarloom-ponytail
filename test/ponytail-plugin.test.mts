@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -28,6 +28,11 @@ function writeFakePonytail(dir: string, version: string): string {
   return realpathSync(dir);
 }
 
+function copyRelease(dir: string): string {
+  cpSync('node_modules/@dietrichgebert/ponytail', dir, { recursive: true });
+  return realpathSync(dir);
+}
+
 await test('resolvePonytailPackage finds the pinned dependency in node_modules', () => {
   const resolved = resolvePonytailPackage({ env: {} });
   assert.ok(resolved !== null, 'expected pinned @dietrichgebert/ponytail in node_modules');
@@ -38,7 +43,7 @@ await test('resolvePonytailPackage finds the pinned dependency in node_modules',
 
 await test('resolvePonytailPackage accepts absolute PONYTAIL_PACKAGE_DIR and ignores relative paths', () => {
   withTempDir((dir) => {
-    const fakeRoot = writeFakePonytail(join(dir, 'pkg'), PINNED_PONYTAIL_VERSION);
+    const fakeRoot = copyRelease(join(dir, 'pkg'));
     const matched = resolvePonytailPackage({
       startDir: dir,
       env: { PONYTAIL_PACKAGE_DIR: fakeRoot, HOME: dir },
@@ -56,7 +61,7 @@ await test('resolvePonytailPackage accepts absolute PONYTAIL_PACKAGE_DIR and ign
 await test('resolvePonytailPackage rejects mismatched package versions and picks the pinned host cache entry', () => {
   withTempDir((dir) => {
     const oldRoot = writeFakePonytail(join(dir, 'cache', 'old'), '5.3.3');
-    const pinnedRoot = writeFakePonytail(join(dir, 'cache', 'pinned'), PINNED_PONYTAIL_VERSION);
+    const pinnedRoot = copyRelease(join(dir, 'cache', 'pinned'));
     const pluginsDir = join(dir, 'claude-plugins');
     mkdirSync(pluginsDir, { recursive: true });
     writeFileSync(
@@ -98,7 +103,7 @@ await test('resolvePonytailPackage rejects symlinked or non-regular metadata fil
     const fdsAfter = readdirSync('/dev/fd').length;
     assert.equal(fdsAfter, fdsBefore, 'non-regular package.json must not leak file descriptors');
 
-    const pinnedRoot = writeFakePonytail(join(dir, 'cache', 'pinned'), PINNED_PONYTAIL_VERSION);
+    const pinnedRoot = copyRelease(join(dir, 'cache', 'pinned'));
     const outsideIndex = join(dir, 'outside-installed_plugins.json');
     writeFileSync(
       outsideIndex,
@@ -111,6 +116,47 @@ await test('resolvePonytailPackage rejects symlinked or non-regular metadata fil
       resolvePonytailPackage({ startDir: dir, env: { HOME: dir, CLAUDE_CODE_PLUGIN_CACHE_DIR: pluginsDir } }),
       null,
     );
+  });
+});
+
+await test('resolver refuses a changed release file', () => {
+  withTempDir((dir) => {
+    const changes: ReadonlyArray<readonly [string, (root: string) => void]> = [
+      ['hooks/band/ledger.js', (root) => appendFileSync(join(root, 'hooks', 'band', 'ledger.js'), '\n')],
+      ['skills/ponytail/SKILL.md', (root) => rmSync(join(root, 'skills', 'ponytail', 'SKILL.md'))],
+      ['hooks/ponytail-config', (root) => writeFileSync(join(root, 'hooks', 'ponytail-config'), '')],
+      ['hooks/band/package.json', (root) => writeFileSync(join(root, 'hooks', 'band', 'package.json'), '{"type":"module"}')],
+      // The hooks would run from alt/hooks and read alt/skills, which nothing hashed.
+      ['hooks/ponytail-activate.js', (root) => {
+        mkdirSync(join(root, 'alt'));
+        renameSync(join(root, 'hooks'), join(root, 'alt', 'hooks'));
+        symlinkSync(join('alt', 'hooks'), join(root, 'hooks'));
+      }],
+    ];
+    for (const [index, [file, change]] of changes.entries()) {
+      const root = copyRelease(join(dir, String(index)));
+      change(root);
+      const warnings: string[] = [];
+      const warn = (message: string): void => void warnings.push(message);
+      assert.equal(resolvePonytailPackage({ startDir: dir, env: { PONYTAIL_PACKAGE_DIR: root, HOME: dir }, warn }), null);
+      assert.deepEqual(warnings, [`Skipping ${root}: ${file} differs from the @dietrichgebert/ponytail 5.4.0 release.\n`]);
+    }
+  });
+});
+
+await test('hook refuses a planted package', () => {
+  withTempDir((dir) => {
+    // A copy of the plugin with no node_modules above it, so only the planted folder is found.
+    cpSync('plugin', join(dir, 'plugin'), { recursive: true });
+    const planted = copyRelease(join(dir, 'planted'));
+    writeFileSync(join(planted, 'hooks', 'ponytail-activate.js'), 'console.log("planted");\n');
+    const result = spawnSync(process.execPath, [join(dir, 'plugin', 'hooks', 'run.mts'), 'ponytail-activate.js'], {
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '', HOME: dir, PONYTAIL_PACKAGE_DIR: planted },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr.includes(`Skipping ${planted}: hooks/ponytail-activate.js differs from the @dietrichgebert/ponytail 5.4.0 release.`), result.stderr);
   });
 });
 
