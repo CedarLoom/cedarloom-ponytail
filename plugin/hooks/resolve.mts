@@ -1,5 +1,6 @@
 // Resolves the pinned @dietrichgebert/ponytail package without copying its code into this repository.
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +13,29 @@ export const ALLOWED_HOOKS = [
   'ponytail-mode-tracker.js',
 ] as const;
 
+// SHA-256 of each file of the pinned release that the hooks read, require, spawn or copy; update with the version.
+const RELEASE_SHA256: Readonly<Record<string, string>> = {
+  'package.json': '51a36d713f417556a2bddd8352ae29f45e5c9c08fe6eb2f0e9acc2d73501c2df',
+  'skills/ponytail/SKILL.md': '9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509',
+  'hooks/ponytail-activate.js': 'f1a40822d33d7fe816f4607ecbc8dba15ed66cd75d7c1efa65defc65b8f306a6',
+  'hooks/ponytail-subagent.js': 'e2cef430619aff95ca26379ef736e16766b26358b69828cc74bc8c78abc70860',
+  'hooks/ponytail-mode-tracker.js': 'e0c8648e4f0ea58566e705282750f0195f1f4a9a5751edc48faf603d86c6069c',
+  'hooks/ponytail-config.js': 'c4b3507e5b6b4a3e019f8533bd93710ea0c44bf4ffb116d3bb8718821e1b8a0f',
+  'hooks/ponytail-instructions.js': '36521752b3444ef8daa823edaa996170e6af2cd45c82193644acb3a42f3395f4',
+  'hooks/ponytail-runtime.js': 'ef9e59f28cc645b7f232081bb4bacdb88cef758674d187b1f4b77e706b2a6e0b',
+  'hooks/ponytail-map.js': 'c876b087accb6655d04f7f48bda85d8304941d0ac0fb78c0c164eb9ec7d35e69',
+  'hooks/ponytail-band-import.js': 'd03afe1075524594c32fbce905f17898071be271f7f070c17dde8808cc4b4768',
+  'hooks/band/ledger.js': '1f17c6ddb2abf192299647051bd88a11dcb169eb0a50e90fa3f64cb91d392b49',
+  'hooks/ponytail-statusline.sh': 'f1dbfa5997a5d4b5339619709053eff557ab16d71af75eb3041c3d3e3dca42ec',
+  'hooks/ponytail-statusline.ps1': '6138f15bc7651ee7e5ced2a2a2280f5c810d58cad3e9f3252c628f4c923e48c9',
+};
+
 export type PonytailHook = (typeof ALLOWED_HOOKS)[number];
 
 export interface ResolvePackageOptions {
   readonly startDir?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly expectedVersion?: string;
+  readonly warn?: (message: string) => void;
 }
 
 export interface ResolvedPonytailPackage {
@@ -40,7 +58,7 @@ function absEnv(env: Readonly<Record<string, string | undefined>>, key: string):
   return typeof value === 'string' && value.length > 0 && isAbsolute(value) ? value : undefined;
 }
 
-function readRegularJson(filePath: string): unknown {
+function readRegularFile(filePath: string): Buffer | null {
   // Fail closed on platforms without O_NOFOLLOW so symlinks are never followed.
   const noFollow = constants.O_NOFOLLOW;
   if (!noFollow) return null;
@@ -52,7 +70,7 @@ function readRegularJson(filePath: string): unknown {
   }
   try {
     if (!fstatSync(fd).isFile()) return null;
-    return parseJson(readFileSync(fd, 'utf8'));
+    return readFileSync(fd);
   } catch {
     return null;
   } finally {
@@ -60,11 +78,33 @@ function readRegularJson(filePath: string): unknown {
   }
 }
 
+function readRegularJson(filePath: string): unknown {
+  const content = readRegularFile(filePath);
+  if (content === null) return null;
+  try {
+    return parseJson(content.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+// The first path that keeps a folder from being the release, or null.
+function changedReleaseFile(root: string): string | null {
+  for (const [file, sha256] of Object.entries(RELEASE_SHA256)) {
+    const content = readRegularFile(join(root, file));
+    if (content === null || createHash('sha256').update(content).digest('hex') !== sha256) return file;
+    // require('./name') loads a file without an extension before name.js.
+    const shadow = file.replace(/\.js$/, '');
+    if (shadow !== file && existsSync(join(root, shadow))) return shadow;
+  }
+  return null;
+}
+
 export function isAllowedHook(value: string): value is PonytailHook {
   return (ALLOWED_HOOKS as readonly string[]).includes(value);
 }
 
-function matchPinnedRoot(candidateDir: string, expectedVersion: string): string | null {
+function matchPinnedRoot(candidateDir: string, warn: (message: string) => void): string | null {
   if (!isAbsolute(candidateDir)) return null;
   let realRoot: string;
   try {
@@ -74,8 +114,11 @@ function matchPinnedRoot(candidateDir: string, expectedVersion: string): string 
   }
   const pkg = readRegularJson(join(realRoot, 'package.json'));
   if (!isRecord(pkg)) return null;
-  if (pkg['name'] !== PONYTAIL_PACKAGE_NAME || pkg['version'] !== expectedVersion) return null;
-  return realRoot;
+  if (pkg['name'] !== PONYTAIL_PACKAGE_NAME || pkg['version'] !== PINNED_PONYTAIL_VERSION) return null;
+  const changed = changedReleaseFile(realRoot);
+  if (changed === null) return realRoot;
+  warn(`Skipping ${realRoot}: ${changed} differs from the ${PONYTAIL_PACKAGE_NAME} ${PINNED_PONYTAIL_VERSION} release.\n`);
+  return null;
 }
 
 function walkNodeModules(startDir: string): string[] {
@@ -129,13 +172,13 @@ function candidatePackageDirs(startDir: string, env: Readonly<Record<string, str
 export function resolvePonytailPackage(opts: ResolvePackageOptions = {}): ResolvedPonytailPackage | null {
   const env = opts.env ?? process.env;
   const startDir = opts.startDir ?? DEFAULT_START_DIR;
-  const expectedVersion = opts.expectedVersion ?? PINNED_PONYTAIL_VERSION;
+  const warn = opts.warn ?? ((message: string) => process.stderr.write(message));
   const seen = new Set<string>();
   for (const candidate of candidatePackageDirs(startDir, env)) {
     if (seen.has(candidate)) continue;
     seen.add(candidate);
-    const matched = matchPinnedRoot(candidate, expectedVersion);
-    if (matched !== null) return { root: matched, version: expectedVersion };
+    const matched = matchPinnedRoot(candidate, warn);
+    if (matched !== null) return { root: matched, version: PINNED_PONYTAIL_VERSION };
   }
   return null;
 }
