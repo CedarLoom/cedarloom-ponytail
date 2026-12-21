@@ -91,7 +91,10 @@ function readRegularJson(filePath: string): unknown {
 // The first path that keeps a folder from being the release, or null.
 function changedReleaseFile(root: string): string | null {
   for (const [file, sha256] of Object.entries(RELEASE_SHA256)) {
-    const content = readRegularFile(join(root, file));
+    // A symlink on the way would make the hooks' relative paths lead to files this check never read.
+    const path = join(root, file);
+    if (!existsSync(path) || realpathSync(path) !== path) return file;
+    const content = readRegularFile(path);
     if (content === null || createHash('sha256').update(content).digest('hex') !== sha256) return file;
     // require('./name') loads a file without an extension before name.js.
     const shadow = file.replace(/\.js$/, '');

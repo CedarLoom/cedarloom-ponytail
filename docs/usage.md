@@ -27,7 +27,7 @@ The page offers Open board on macOS only: CedarLoom runs extension code without 
 
 The agent plugin runs the hooks of the pinned `@dietrichgebert/ponytail` version (`5.4.0`), which it finds through `PONYTAIL_PACKAGE_DIR`, a `node_modules` folder above the plugin, `NODE_PATH`, or the local plugin cache. Install that version where one of them reaches it; without it, each hook stops with a message that names the version.
 
-A folder counts only when the files its hooks load are byte for byte those of the `5.4.0` release, by the SHA-256 hashes in `plugin/hooks/resolve.mts`; any other folder is skipped with a message that names it and the file that differs. A plugin cache copy can hold newer files under the same version number: install the release with `npm install @dietrichgebert/ponytail@5.4.0` and set `PONYTAIL_PACKAGE_DIR` to its folder.
+A folder that reports version `5.4.0` counts only when the files its hooks load are byte for byte those of that release, by the SHA-256 hashes in `plugin/hooks/resolve.mts`, and no symlink leads to one of them; else it is skipped with a message that names it and the file that differs. A plugin cache copy can hold newer files under the same version number: install the release with `npm install @dietrichgebert/ponytail@5.4.0` and set `PONYTAIL_PACKAGE_DIR` to its folder.
 
 ## The board folder
 

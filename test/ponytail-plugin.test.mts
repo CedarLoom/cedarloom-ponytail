@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -125,6 +125,12 @@ await test('resolver refuses a changed release file', () => {
       ['hooks/band/ledger.js', (root) => appendFileSync(join(root, 'hooks', 'band', 'ledger.js'), '\n')],
       ['skills/ponytail/SKILL.md', (root) => rmSync(join(root, 'skills', 'ponytail', 'SKILL.md'))],
       ['hooks/ponytail-config', (root) => writeFileSync(join(root, 'hooks', 'ponytail-config'), '')],
+      // The hooks would run from alt/hooks and read alt/skills, which nothing hashed.
+      ['hooks/ponytail-activate.js', (root) => {
+        mkdirSync(join(root, 'alt'));
+        renameSync(join(root, 'hooks'), join(root, 'alt', 'hooks'));
+        symlinkSync(join('alt', 'hooks'), join(root, 'hooks'));
+      }],
     ];
     for (const [index, [file, change]] of changes.entries()) {
       const root = copyRelease(join(dir, String(index)));
