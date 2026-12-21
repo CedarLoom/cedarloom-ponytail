@@ -65,7 +65,8 @@ jobs:
       fail-fast: false
       matrix:
         # 22.18.0 is the lowest Node.js that strips TypeScript types by default.
-        node: ['26.15.0', '22.18.0']
+        # a pull request runs the newest Node.js only; the merge queue, the push to main and the weekly run run both
+        node: ${{ fromJSON(github.event_name == 'pull_request' && '["26.15.0"]' || '["26.15.0", "22.18.0"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
