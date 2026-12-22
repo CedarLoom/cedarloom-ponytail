@@ -61,10 +61,10 @@ jobs:
         run: npm test
       # None depends on the Node.js version: the newest leg runs them, every leg runs the tests.
       # mirror.gcr.io avoids Docker Hub rate limits; the image trusts git only at /data.
-      - if: ${{ matrix.node == '26.15.0' }}
+      - if: ${{ !cancelled() && matrix.node == '26.15.0' }}
         name: REUSE
         run: docker run --rm -v "$PWD":/data:ro -w /data mirror.gcr.io/fsfe/reuse@sha256:2748d04c2adeb747c9a44831bc99a9cbfd7bf7ff6fc371a4b63204944e3e47b6 lint # 6.3.0
-      - if: ${{ matrix.node == '26.15.0' }}
+      - if: ${{ !cancelled() && matrix.node == '26.15.0' }}
         name: Typecheck, lint and Markdown lint
         run: |
           npm run typecheck
