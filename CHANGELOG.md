@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* run the pinned package hooks only from a folder that holds the release files ([#36](https://github.com/CedarLoom/cedarloom-ponytail/issues/36))
+
+### Bug fixes
+
+* run the pinned package hooks only from a folder that holds the release files ([#36](https://github.com/CedarLoom/cedarloom-ponytail/issues/36)) ([60b1e96](https://github.com/CedarLoom/cedarloom-ponytail/commit/60b1e963a154be0e2c0459b302e5db61f16f027c))
+
 ## [0.3.0](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.2.2...v0.3.0) (2026-12-18)
 
 
