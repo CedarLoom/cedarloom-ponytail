@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.4.0...v0.4.1) (2026-12-26)
+
+
+### Documentation
+
+* the Ponytail extension ships with CedarLoom ([#43](https://github.com/CedarLoom/cedarloom-ponytail/issues/43)) ([897561d](https://github.com/CedarLoom/cedarloom-ponytail/commit/897561dce33bec820c13d98a94e0aa6f05136393))
+
 ## [0.4.0](https://github.com/CedarLoom/cedarloom-ponytail/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
