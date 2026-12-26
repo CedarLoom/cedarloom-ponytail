@@ -1,6 +1,6 @@
 {
   "name": "cedarloom-ponytail",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "CedarLoom extension: the Ponytail agent plugin and a page of its board, benchmark and shortcut debt",
   "private": true,
   "license": "MIT",
